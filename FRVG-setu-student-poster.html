@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>FRVG — SETU Student Offer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0b0a09;
+    --text: #f7f3ea;
+    --muted: rgba(247, 243, 234, 0.72);
+    --gold: #e0b84a;
+    --gold-hot: #ffd56a;
+    --gold-deep: #9a7420;
+  }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #1c1916;
+    color: var(--text);
+    font-family: Manrope, Arial, Helvetica, sans-serif;
+  }
+  .screen-only {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 20px 16px 8px;
+    color: #ddd;
+  }
+  .screen-only button {
+    appearance: none;
+    border: 0;
+    background: linear-gradient(135deg, var(--gold-hot), var(--gold));
+    color: #0b0a09;
+    font-weight: 800;
+    padding: 11px 16px;
+    cursor: pointer;
+  }
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 12px auto 28px;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(90% 70% at 110% -5%, rgba(255, 213, 106, 0.38), transparent 50%),
+      radial-gradient(80% 55% at -15% 105%, rgba(224, 184, 74, 0.2), transparent 48%),
+      linear-gradient(145deg, #1c1916 0%, #0b0a09 55%, #16120c 100%);
+    border: 1px solid rgba(224, 184, 74, 0.4);
+    padding: 16mm 16mm 14mm 20mm;
+    display: flex;
+    flex-direction: column;
+    gap: 9mm;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 7mm;
+    background: linear-gradient(180deg, var(--gold-hot), var(--gold-deep));
+  }
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(115deg, transparent 0 62%, rgba(255,213,106,0.07) 62% 63%, transparent 63%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 22px);
+    pointer-events: none;
+  }
+  .content { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8mm; height: 100%; }
+  .brand {
+    font-family: Orbitron, sans-serif;
+    font-size: 14pt;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    font-weight: 800;
+    color: var(--gold-hot);
+    text-shadow: 0 0 22px rgba(224, 184, 74, 0.45);
+  }
+  .badge {
+    display: inline-block;
+    width: fit-content;
+    padding: 2mm 4mm;
+    border: 1.5px solid rgba(224, 184, 74, 0.85);
+    background: rgba(224, 184, 74, 0.12);
+    color: var(--gold-hot);
+    font-family: Orbitron, sans-serif;
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0;
+    font-size: 38pt;
+    line-height: 1.05;
+    font-weight: 800;
+    max-width: 168mm;
+    letter-spacing: -0.02em;
+  }
+  .offer {
+    margin: 0;
+    font-size: 19pt;
+    font-weight: 800;
+    line-height: 1.35;
+    max-width: 168mm;
+  }
+  .offer span {
+    display: inline-block;
+    color: #0b0a09;
+    background: linear-gradient(135deg, var(--gold-hot), var(--gold));
+    padding: 2px 12px;
+    box-shadow: 0 0 18px rgba(224, 184, 74, 0.35);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3mm;
+  }
+  .chip {
+    border: 1px solid rgba(224, 184, 74, 0.55);
+    background: rgba(224, 184, 74, 0.08);
+    color: var(--text);
+    font-size: 10.5pt;
+    font-weight: 700;
+    padding: 2.4mm 4mm;
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5mm;
+    margin: 2mm 0;
+  }
+  .step {
+    border: 1px solid rgba(224, 184, 74, 0.45);
+    background: rgba(224, 184, 74, 0.06);
+    padding: 6mm 5mm;
+    min-height: 34mm;
+  }
+  .step-num {
+    font-family: Orbitron, sans-serif;
+    font-size: 9pt;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold-hot);
+    margin-bottom: 4mm;
+  }
+  .step-title {
+    font-size: 15pt;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .discount-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 9mm 6mm;
+    border: 2.5px solid var(--gold);
+    background: linear-gradient(135deg, rgba(224, 184, 74, 0.22), rgba(224, 184, 74, 0.06));
+    box-shadow: 0 0 32px rgba(224, 184, 74, 0.22);
+  }
+  .discount-banner span {
+    font-family: Orbitron, sans-serif;
+    font-size: 28pt;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gold-hot);
+    line-height: 1.15;
+    text-shadow: 0 0 18px rgba(224, 184, 74, 0.4);
+  }
+  .panel {
+    margin-top: auto;
+    border: 1px solid rgba(224, 184, 74, 0.45);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 8mm;
+    display: grid;
+    grid-template-columns: 58mm 1fr;
+    gap: 9mm;
+    align-items: center;
+  }
+  .qr {
+    width: 58mm;
+    height: 58mm;
+    background: #ffffff;
+    border: 2.5px solid var(--gold);
+    padding: 4mm;
+    box-shadow: 0 0 28px rgba(224, 184, 74, 0.28);
+  }
+  .qr img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .cta .scan {
+    font-family: Orbitron, sans-serif;
+    font-size: 11pt;
+    font-weight: 800;
+    color: var(--gold-hot);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 3mm;
+    text-shadow: 0 0 14px rgba(224, 184, 74, 0.35);
+  }
+  .cta .url {
+    font-family: Orbitron, sans-serif;
+    font-size: 17pt;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .cta .note {
+    margin-top: 5mm;
+    font-family: Orbitron, sans-serif;
+    font-size: 9pt;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    line-height: 1.45;
+    max-width: 112mm;
+  }
+  @media print {
+    html, body {
+      background: #0b0a09 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    .screen-only { display: none !important; }
+    .sheet {
+      margin: 0;
+      border: 0;
+      width: 210mm;
+      height: 297mm;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    .sheet *,
+    .sheet::before,
+    .sheet::after {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="screen-only">
+    <p>A4 SETU poster · cleaned layout · QR → <strong>https://frvg.net/business</strong></p>
+    <p>Print tip: Headers and footers off, scale 100%. In Chrome, turn on <strong>Background graphics</strong>.</p>
+    <button type="button" onclick="window.print()">Print / Save PDF</button>
+  </div>
+
+  <div class="sheet">
+    <div class="content">
+      <div class="brand">FRVG</div>
+      <div class="badge">Student Offer</div>
+      <h1>Need a website<br/>or web app?</h1>
+      <p class="offer">
+        SETU students get <span>20% Off</span> their quote.
+      </p>
+      <div class="chips">
+        <div class="chip">Portfolios</div>
+        <div class="chip">Shops</div>
+        <div class="chip">Brands</div>
+        <div class="chip">Booking Systems</div>
+        <div class="chip">Complex Builds</div>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">Step 01</div>
+          <div class="step-title">Contact me</div>
+        </div>
+        <div class="step">
+          <div class="step-num">Step 02</div>
+          <div class="step-title">Tell me what you want</div>
+        </div>
+        <div class="step">
+          <div class="step-num">Step 03</div>
+          <div class="step-title">Get your quote</div>
+        </div>
+      </div>
+
+      <div class="discount-banner">
+        <span>Students get 20% Off</span>
+      </div>
+
+      <div class="panel">
+        <div class="qr">
+          <img src="data:image/png;base64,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3ZojL+1zw2+oAAAANKkAAAA0qQAAADSpAAAANKkAAAA0qQAAADSpAAAANKkAAAA0qQAAADSpAAAANKkAAAA0qQAAADSpAAAANKkAAAA0qQAAADSpAAAANKkAAAA0qQAAADSpAAAANKkAAAA0+ROe2eeG71lz5Ov2uXltzZFfs8/Na2uOvLTPzWtrjry05shr+9zw9/a54Xv2ueHvrTnyi/a5+TUVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJn/CZ6058ov2ueHv7XPz0pojX7fmCN+05siv2efm69Yc+UVrjvD39rl5ac2Rr9vnhr9XAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABo8ifA/7o1R37RPjcvrTnC39vn5rU1R75un5uX1hz5RfvcvLTmyGv73HzdmiMv7XPz2pojX7fPDd9TAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaFIBAABoUgEAAGhSAQAAaPInAP8D+9z8on1uXlpz5LV9bn7NPjdft8/Na2uOfN2aIy/tc/PamiNft8/N1+1zA/9EBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgyZ/wWfvc8Bv2uXltzZFfs8/Na2uOvLTPzWtrjvyaNUde2+fmpTVHXtvn5uvWHHlpzZGv2+eGv7fmyGv73Ly05shr+9z8mgoAAECTCgAAQJMKAABAkwoAAECTCgAAQJMKAABAkwoAAECTCgAAQJMKAABAkwoAAECTCgAAQJMKAABAkwoAAECTCgAAQJMKAABAkwoAAECTCgAAQJMKAABAkwoAAECTP+GZNUcA+P9vn5vX1hz5NWuOfN0+N6+tOfLSmiO/aJ+bl/a5+bp9bvh7FQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJhUAAIAmFQAAgCYVAACAJv/6938EAACgQQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgSQUAAKBJBQAAoEkFAACgyf8De3roIc4j0LIAAAAASUVORK5CYII=" alt="QR code to frvg.net/business" width="360" height="360"/>
+        </div>
+        <div class="cta">
+          <div class="scan">Scan To Enquire</div>
+          <div class="url">frvg.net/business</div>
+          <div class="note">
+            Mention you are a SETU student when you enquire.
+            Discount applies to the quoted project total.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

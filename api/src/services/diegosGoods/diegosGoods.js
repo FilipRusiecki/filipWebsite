@@ -1,0 +1,494 @@
+import { UserInputError } from '@redwoodjs/graphql-server'
+
+import { db } from 'src/lib/db'
+import { requireDiegosGoodsAccess } from 'src/lib/diegosGoodsAuth'
+
+const PARTNERS = new Set(['diego', 'jac'])
+const TIERS = {
+  animal: { price: 10000, gambaEnabled: false },
+  people: { price: 20000, gambaEnabled: true },
+  free: { price: 0, gambaEnabled: false },
+}
+
+const IMG = (file) => `/images/diegos-goods/${file}`
+
+/** Official DiegosGoods catalog — animals 10k, people 20k */
+const DEFAULT_PLUSHIES = [
+  {
+    slug: 'bm',
+    name: 'Banana Monkey',
+    emoji: '🐵',
+    image: IMG('BM.png'),
+    tier: 'animal',
+    sortOrder: 1,
+  },
+  {
+    slug: 'mo',
+    name: 'Moon Owl',
+    emoji: '🦉',
+    image: IMG('MO.png'),
+    tier: 'animal',
+    sortOrder: 2,
+  },
+  {
+    slug: 'hb',
+    name: 'Honey Bear',
+    emoji: '🐻',
+    image: IMG('HB.png'),
+    tier: 'animal',
+    sortOrder: 3,
+  },
+  {
+    slug: 'lvb',
+    name: 'Lavender Bunny',
+    emoji: '🐰',
+    image: IMG('LVB.png'),
+    tier: 'animal',
+    sortOrder: 4,
+  },
+  {
+    slug: 'mf',
+    name: 'Mushroom Frog',
+    emoji: '🐸',
+    image: IMG('MF.png'),
+    tier: 'animal',
+    sortOrder: 5,
+  },
+  {
+    slug: 'sm',
+    name: 'Strawberry Mouse',
+    emoji: '🐭',
+    image: IMG('SM.png'),
+    tier: 'animal',
+    sortOrder: 6,
+  },
+  {
+    slug: 'felicia',
+    name: 'Felicia',
+    emoji: '🧍‍♀️',
+    image: IMG('felicia.png'),
+    tier: 'people',
+    sortOrder: 11,
+  },
+  {
+    slug: 'bluebuns',
+    name: 'Bluebuns',
+    emoji: '🧍',
+    image: IMG('bluebuns.png'),
+    tier: 'people',
+    sortOrder: 12,
+  },
+  {
+    slug: 'granny',
+    name: 'Granny',
+    emoji: '🧑',
+    image: IMG('granny.png'),
+    tier: 'people',
+    sortOrder: 13,
+  },
+  {
+    slug: 'moonmoon',
+    name: 'Moonmoon',
+    emoji: '🧍‍♀️',
+    image: IMG('moonmoon.png'),
+    tier: 'people',
+    sortOrder: 14,
+  },
+  {
+    slug: 'jaymaul',
+    name: 'Jaymaul',
+    emoji: '🧍‍♂️',
+    image: IMG('Jaymaul.png'),
+    tier: 'people',
+    sortOrder: 15,
+  },
+  {
+    slug: 'sammie',
+    name: 'Sammie',
+    emoji: '👥',
+    image: IMG('sammie.png'),
+    tier: 'people',
+    sortOrder: 16,
+  },
+]
+
+const cleanText = (value, max = 500) => {
+  if (value == null) return null
+  const s = String(value).trim()
+  return s ? s.slice(0, max) : null
+}
+
+const normalizePartner = (partner) => {
+  const p = String(partner || '')
+    .trim()
+    .toLowerCase()
+  if (!PARTNERS.has(p)) {
+    throw new UserInputError('soldBy / partner must be diego or jac')
+  }
+  return p
+}
+
+const normalizeTier = (tier) => {
+  const t = String(tier || '')
+    .trim()
+    .toLowerCase()
+  if (!TIERS[t]) {
+    throw new UserInputError('tier must be animal, people, or free')
+  }
+  return t
+}
+
+const ensureBusinessState = async () => {
+  return db.diegosBusinessState.upsert({
+    where: { id: 1 },
+    create: { id: 1, businessFunds: 0 },
+    update: {},
+  })
+}
+
+const withStats = (plushie, sales) => {
+  const mine = sales.filter((s) => s.plushieId === plushie.id)
+  const sold = mine.filter((s) => s.type === 'sale')
+  const gambas = mine.filter((s) => s.type === 'gamba')
+  return {
+    ...plushie,
+    soldCount: sold.length,
+    soldMoney: sold.reduce((sum, s) => sum + s.amount, 0),
+    gambaCount: gambas.length,
+    gambaMoney: gambas.reduce((sum, s) => sum + s.amount, 0),
+  }
+}
+
+const buildSummary = (plushies, sales, investments, businessFunds) => {
+  const saleRows = sales.filter((s) => s.type === 'sale')
+  const gambaRows = sales.filter((s) => s.type === 'gamba')
+  const totalSoldMoney = saleRows.reduce((sum, s) => sum + s.amount, 0)
+  const totalGambaMoney = gambaRows.reduce((sum, s) => sum + s.amount, 0)
+  const diegoProfit = sales
+    .filter((s) => s.soldBy === 'diego')
+    .reduce((sum, s) => sum + s.amount, 0)
+  const jacProfit = sales
+    .filter((s) => s.soldBy === 'jac')
+    .reduce((sum, s) => sum + s.amount, 0)
+  const diegoInvested = investments
+    .filter((i) => i.partner === 'diego')
+    .reduce((sum, i) => sum + i.amount, 0)
+  const jacInvested = investments
+    .filter((i) => i.partner === 'jac')
+    .reduce((sum, i) => sum + i.amount, 0)
+
+  return {
+    totalSoldMoney,
+    totalGambaMoney,
+    totalRevenue: totalSoldMoney + totalGambaMoney,
+    totalStock: plushies.reduce((sum, p) => sum + p.inStock, 0),
+    diegoProfit,
+    jacProfit,
+    diegoInvested,
+    jacInvested,
+    totalInvested: diegoInvested + jacInvested,
+    businessFunds,
+  }
+}
+
+const loadBoard = async () => {
+  const [plushies, sales, investments, state] = await Promise.all([
+    db.diegosPlushie.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+    db.diegosSale.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        plushie: true,
+        wonPlushie: true,
+      },
+    }),
+    db.diegosInvestment.findMany({ orderBy: { createdAt: 'desc' } }),
+    ensureBusinessState(),
+  ])
+
+  const withSaleStats = plushies.map((p) => withStats(p, sales))
+
+  return {
+    plushies: withSaleStats,
+    sales,
+    investments,
+    summary: buildSummary(
+      withSaleStats,
+      sales,
+      investments,
+      state.businessFunds
+    ),
+  }
+}
+
+const catalogRow = (p) => {
+  const tier = normalizeTier(p.tier)
+  const defaults = TIERS[tier]
+  return {
+    slug: p.slug,
+    name: p.name,
+    emoji: p.emoji,
+    image: p.image,
+    tier,
+    price: defaults.price,
+    gambaEnabled: defaults.gambaEnabled,
+    sortOrder: p.sortOrder,
+  }
+}
+
+export const unlockDiegosGoods = ({ password }) => {
+  requireDiegosGoodsAccess(password)
+  return { ok: true }
+}
+
+export const diegosGoodsBoard = async ({ password }) => {
+  requireDiegosGoodsAccess(password)
+  return loadBoard()
+}
+
+/**
+ * Creates missing catalog plushies and refreshes name/image/tier metadata.
+ * Does not reset stock or wipe sales.
+ */
+export const seedDiegosPlushies = async ({ password }) => {
+  requireDiegosGoodsAccess(password)
+  await ensureBusinessState()
+
+  for (const item of DEFAULT_PLUSHIES) {
+    const data = catalogRow(item)
+    await db.diegosPlushie.upsert({
+      where: { slug: data.slug },
+      create: {
+        ...data,
+        inStock: 10,
+        cultShipment: 10,
+      },
+      update: {
+        name: data.name,
+        emoji: data.emoji,
+        image: data.image,
+        tier: data.tier,
+        price: data.price,
+        gambaEnabled: data.gambaEnabled,
+        sortOrder: data.sortOrder,
+      },
+    })
+  }
+
+  const board = await loadBoard()
+  return board.plushies
+}
+
+export const createDiegosPlushie = async ({ password, input }) => {
+  requireDiegosGoodsAccess(password)
+  const tier = normalizeTier(input.tier)
+  const defaults = TIERS[tier]
+  const cultShipment =
+    input.cultShipment == null ? 10 : Math.max(0, Number(input.cultShipment) || 0)
+  const inStock =
+    input.inStock == null ? cultShipment : Math.max(0, Number(input.inStock) || 0)
+  const slug =
+    cleanText(input.slug, 40)?.toLowerCase().replace(/[^a-z0-9-_]/g, '') ||
+    `plushie-${Date.now()}`
+
+  return db.diegosPlushie.create({
+    data: {
+      slug,
+      name: cleanText(input.name, 80) || 'Plushie',
+      emoji: cleanText(input.emoji, 8) || '🧸',
+      image: cleanText(input.image, 200),
+      tier,
+      price:
+        input.price == null ? defaults.price : Math.max(0, Number(input.price) || 0),
+      gambaEnabled:
+        input.gambaEnabled == null ? defaults.gambaEnabled : !!input.gambaEnabled,
+      inStock,
+      cultShipment,
+      sortOrder: input.sortOrder == null ? 0 : Number(input.sortOrder) || 0,
+    },
+  })
+}
+
+export const updateDiegosPlushie = async ({ password, input }) => {
+  requireDiegosGoodsAccess(password)
+  const data = {}
+  if (input.slug !== undefined) {
+    data.slug =
+      cleanText(input.slug, 40)?.toLowerCase().replace(/[^a-z0-9-_]/g, '') ||
+      undefined
+  }
+  if (input.name !== undefined) data.name = cleanText(input.name, 80) || 'Plushie'
+  if (input.emoji !== undefined) data.emoji = cleanText(input.emoji, 8) || '🧸'
+  if (input.image !== undefined) data.image = cleanText(input.image, 200)
+  if (input.tier !== undefined) {
+    const tier = normalizeTier(input.tier)
+    data.tier = tier
+    if (input.price === undefined) data.price = TIERS[tier].price
+    if (input.gambaEnabled === undefined) {
+      data.gambaEnabled = TIERS[tier].gambaEnabled
+    }
+  }
+  if (input.price !== undefined) data.price = Math.max(0, Number(input.price) || 0)
+  if (input.gambaEnabled !== undefined) data.gambaEnabled = !!input.gambaEnabled
+  if (input.inStock !== undefined) {
+    data.inStock = Math.max(0, Number(input.inStock) || 0)
+  }
+  if (input.cultShipment !== undefined) {
+    data.cultShipment = Math.max(0, Number(input.cultShipment) || 0)
+  }
+  if (input.sortOrder !== undefined) {
+    data.sortOrder = Number(input.sortOrder) || 0
+  }
+
+  return db.diegosPlushie.update({ where: { id: input.id }, data })
+}
+
+export const deleteDiegosPlushie = async ({ password, id }) => {
+  requireDiegosGoodsAccess(password)
+  return db.diegosPlushie.delete({ where: { id } })
+}
+
+export const recordDiegosSale = async ({ password, input }) => {
+  requireDiegosGoodsAccess(password)
+  const soldBy = normalizePartner(input.soldBy)
+  const plushie = await db.diegosPlushie.findUnique({
+    where: { id: input.plushieId },
+  })
+  if (!plushie) throw new UserInputError('Plushie not found')
+  if (plushie.inStock < 1) throw new UserInputError('Out of stock')
+
+  const amount = plushie.price
+  const [sale] = await db.$transaction([
+    db.diegosSale.create({
+      data: {
+        plushieId: plushie.id,
+        type: 'sale',
+        amount,
+        soldBy,
+        note: cleanText(input.note, 300),
+      },
+      include: { plushie: true, wonPlushie: true },
+    }),
+    db.diegosPlushie.update({
+      where: { id: plushie.id },
+      data: { inStock: { decrement: 1 } },
+    }),
+    db.diegosBusinessState.upsert({
+      where: { id: 1 },
+      create: { id: 1, businessFunds: amount },
+      update: { businessFunds: { increment: amount } },
+    }),
+  ])
+
+  return sale
+}
+
+export const recordDiegosGamba = async ({ password, input }) => {
+  requireDiegosGoodsAccess(password)
+  const soldBy = normalizePartner(input.soldBy)
+  const plushie = await db.diegosPlushie.findUnique({
+    where: { id: input.plushieId },
+  })
+  if (!plushie) throw new UserInputError('Plushie not found')
+  if (!plushie.gambaEnabled) {
+    throw new UserInputError('Gamba is only for people plushies')
+  }
+
+  const won = await db.diegosPlushie.findUnique({
+    where: { id: input.wonPlushieId },
+  })
+  if (!won) throw new UserInputError('Won plushie not found')
+  if (won.inStock < 1) throw new UserInputError('Won plushie is out of stock')
+
+  const amount = 10000
+  const [sale] = await db.$transaction([
+    db.diegosSale.create({
+      data: {
+        plushieId: plushie.id,
+        type: 'gamba',
+        amount,
+        soldBy,
+        wonPlushieId: won.id,
+        note: cleanText(input.note, 300),
+      },
+      include: { plushie: true, wonPlushie: true },
+    }),
+    db.diegosPlushie.update({
+      where: { id: won.id },
+      data: { inStock: { decrement: 1 } },
+    }),
+    db.diegosBusinessState.upsert({
+      where: { id: 1 },
+      create: { id: 1, businessFunds: amount },
+      update: { businessFunds: { increment: amount } },
+    }),
+  ])
+
+  return sale
+}
+
+export const deleteDiegosSale = async ({ password, id }) => {
+  requireDiegosGoodsAccess(password)
+  const sale = await db.diegosSale.findUnique({ where: { id } })
+  if (!sale) throw new UserInputError('Sale not found')
+
+  const restockId =
+    sale.type === 'gamba' && sale.wonPlushieId
+      ? sale.wonPlushieId
+      : sale.plushieId
+
+  const [deleted] = await db.$transaction([
+    db.diegosSale.delete({
+      where: { id },
+      include: { plushie: true, wonPlushie: true },
+    }),
+    db.diegosPlushie.update({
+      where: { id: restockId },
+      data: { inStock: { increment: 1 } },
+    }),
+    db.diegosBusinessState.upsert({
+      where: { id: 1 },
+      create: { id: 1, businessFunds: 0 },
+      update: { businessFunds: { decrement: sale.amount } },
+    }),
+  ])
+
+  return deleted
+}
+
+export const createDiegosInvestment = async ({ password, input }) => {
+  requireDiegosGoodsAccess(password)
+  const partner = normalizePartner(input.partner)
+  const amount = Math.max(0, Number(input.amount) || 0)
+  if (!amount) throw new UserInputError('Amount must be > 0')
+
+  return db.diegosInvestment.create({
+    data: {
+      partner,
+      amount,
+      note: cleanText(input.note, 300),
+    },
+  })
+}
+
+export const deleteDiegosInvestment = async ({ password, id }) => {
+  requireDiegosGoodsAccess(password)
+  return db.diegosInvestment.delete({ where: { id } })
+}
+
+export const setDiegosBusinessFunds = async ({ password, amount }) => {
+  requireDiegosGoodsAccess(password)
+  const value = Math.max(0, Number(amount) || 0)
+  return db.diegosBusinessState.upsert({
+    where: { id: 1 },
+    create: { id: 1, businessFunds: value },
+    update: { businessFunds: value },
+  })
+}
+
+/** Defaults when nested plushie objects don't include board stats */
+export const DiegosPlushie = {
+  soldCount: (_args, { root }) => root.soldCount ?? 0,
+  soldMoney: (_args, { root }) => root.soldMoney ?? 0,
+  gambaCount: (_args, { root }) => root.gambaCount ?? 0,
+  gambaMoney: (_args, { root }) => root.gambaMoney ?? 0,
+}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>FRVG — Card Holder Leaflet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#0b0a09;
+  --gold:#e0b84a;
+  --gold-hot:#ffd56a;
+  --gold-deep:#9a7420;
+  --text:#f7f3ea;
+  --muted:rgba(247,243,234,.72);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#171513;color:var(--text);font-family:Manrope,Arial,Helvetica,sans-serif}
+.screen-only{max-width:720px;margin:0 auto;padding:24px 18px 8px;color:#c9c4bb}
+.screen-only h1{margin:0 0 8px;font-size:1.25rem;font-family:Orbitron,sans-serif;color:var(--text)}
+.screen-only p{margin:0 0 10px;font-size:.95rem;line-height:1.45}
+.screen-only a{color:var(--gold-hot)}
+.screen-only button{
+  appearance:none;border:0;background:linear-gradient(135deg,var(--gold-hot),var(--gold));
+  color:var(--ink);font-weight:800;padding:11px 16px;cursor:pointer;margin-top:6px;
+}
+.wrap{display:flex;justify-content:center;padding:12px 16px 36px}
+.leaflet{
+  width:80mm;height:130mm;position:relative;overflow:hidden;
+  background:
+    radial-gradient(95% 55% at 110% -8%, rgba(255,213,106,.42), transparent 48%),
+    radial-gradient(80% 50% at -20% 110%, rgba(224,184,74,.22), transparent 50%),
+    linear-gradient(155deg,#1c1916 0%, #0b0a09 52%, #16120c 100%);
+  box-shadow:0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(224,184,74,.35);
+  padding:4mm 5mm 0 6.5mm;
+  display:flex;flex-direction:column;
+}
+.leaflet::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:2.4mm;
+  background:linear-gradient(180deg,var(--gold-hot),var(--gold-deep));
+}
+.leaflet::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(115deg, transparent 0 60%, rgba(255,213,106,.07) 60% 61%, transparent 61%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 1px, transparent 1px 16px);
+}
+/* Content hugs the top — bottom ~half empty for holder cover */
+.inner{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;gap:2mm;
+  height:auto;
+  max-height:48%;
+  flex:0 0 auto;
+  text-align:center;
+}
+.holder-zone{flex:1 1 auto;min-height:0}
+.brand{
+  font-family:Orbitron,sans-serif;font-size:9pt;letter-spacing:.26em;
+  font-weight:800;color:var(--gold-hot);
+  text-shadow:0 0 18px rgba(224,184,74,.4);
+}
+.badge{
+  display:inline-block;width:fit-content;
+  border:0.35mm solid rgba(224,184,74,.75);
+  background:rgba(224,184,74,.14);
+  color:var(--gold-hot);font-size:6pt;font-weight:800;
+  letter-spacing:.1em;text-transform:uppercase;padding:0.8mm 2mm;
+}
+.service{
+  font-family:Orbitron,sans-serif;font-size:10pt;font-weight:800;
+  line-height:1.08;letter-spacing:.01em;color:var(--gold-hot);
+  text-shadow:0 0 16px rgba(224,184,74,.35);
+}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2mm}
+.chip{
+  border:1px solid rgba(224,184,74,.5);
+  background:rgba(224,184,74,.08);
+  color:var(--text);font-size:5.8pt;font-weight:700;padding:0.9mm 1.6mm;
+}
+.qr-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:1.6mm;
+  width:100%;
+  border:1px solid rgba(224,184,74,.45);
+  background:rgba(255,255,255,.03);
+  padding:2.4mm;
+}
+.qr{
+  width:24mm;height:24mm;background:#fff;border:1.5px solid var(--gold);padding:1.5mm;
+}
+.qr img{width:100%;height:100%;display:block;image-rendering:pixelated}
+.cta{display:flex;flex-direction:column;align-items:center;gap:0.8mm}
+.scan{
+  font-family:Orbitron,sans-serif;font-size:6pt;font-weight:800;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--gold-hot);
+}
+.url{
+  font-family:Orbitron,sans-serif;font-size:7.2pt;font-weight:800;color:var(--text);
+}
+.hook{
+  font-family:Orbitron,sans-serif;font-size:6pt;font-weight:800;
+  color:var(--text);letter-spacing:.02em;line-height:1.3;
+}
+
+@media print{
+  @page{ size: 80mm 130mm; margin: 0; }
+  html, body{
+    width:80mm;height:130mm;margin:0!important;padding:0!important;
+    background:#0b0a09!important;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+    color-adjust:exact!important;
+  }
+  .screen-only{display:none!important}
+  .wrap{margin:0!important;padding:0!important;width:80mm;height:130mm}
+  .leaflet,.leaflet *,.leaflet::before,.leaflet::after{
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+    color-adjust:exact!important;
+  }
+  .leaflet{
+    margin:0!important;box-shadow:none!important;
+    width:80mm!important;height:130mm!important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="screen-only">
+  <h1>FRVG card-holder leaflet</h1>
+  <p>Vertical <strong>80×130 mm</strong> · content hugged to top · bottom half empty for holder · QR → <a href="https://frvg.net/business" target="_blank" rel="noreferrer">https://frvg.net/business</a></p>
+  <p>Print tip: Headers/footers off, scale 100%. In Chrome turn on <strong>Background graphics</strong>.</p>
+  <button type="button" onclick="window.print()">Print / Save PDF</button>
+</div>
+
+<div class="wrap">
+  <div class="leaflet">
+    <div class="inner">
+      <div class="brand">FRVG</div>
+      <div class="badge">Open For Clients</div>
+      <div class="service">I Make Websites<br/>&amp; Web Apps</div>
+      <div class="chips">
+        <div class="chip">Portfolios</div>
+        <div class="chip">Shops</div>
+        <div class="chip">Brands</div>
+        <div class="chip">Booking</div>
+        <div class="chip">Complex Builds</div>
+      </div>
+      <div class="qr-wrap">
+        <div class="qr">
+          <img src="data:image/png;base64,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" alt="QR code to frvg.net/business" width="280" height="280"/>
+        </div>
+        <div class="cta">
+          <div class="scan">Scan To Enquire</div>
+          <div class="url">frvg.net/business</div>
+          <div class="hook">No scan? Type the link.</div>
+        </div>
+      </div>
+    </div>
+    <div class="holder-zone" aria-hidden="true"></div>
+  </div>
+</div>
+</body>
+</html>

@@ -138,3 +138,49 @@ model ClientProjectFeature {
   note        String?
   createdAt   DateTime      @default(now())
 }
+
+// DiegosGoods — plushie RP shop (Diego + Jac)
+model DiegosPlushie {
+  id           Int          @id @default(autoincrement())
+  slug         String       @unique
+  name         String
+  emoji        String       @default("🧸")
+  image        String? // public path e.g. /images/diegos-goods/BM.png
+  tier         String // animal | people | free
+  price        Int // 10000 | 20000 | 0
+  gambaEnabled Boolean      @default(false)
+  inStock      Int          @default(0)
+  cultShipment Int          @default(10) // original shipment size
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  sales        DiegosSale[] @relation("SalePlushie")
+  gambaWins    DiegosSale[] @relation("GambaWonPlushie")
+}
+
+model DiegosSale {
+  id           Int           @id @default(autoincrement())
+  plushieId    Int // which line was sold / gambled on
+  plushie      DiegosPlushie @relation("SalePlushie", fields: [plushieId], references: [id], onDelete: Cascade)
+  type         String // sale | gamba
+  amount       Int // money taken (10k/20k sale, 10k gamba)
+  soldBy       String // diego | jac
+  wonPlushieId Int? // for gamba: which plushie was won
+  wonPlushie   DiegosPlushie? @relation("GambaWonPlushie", fields: [wonPlushieId], references: [id], onDelete: SetNull)
+  note         String?
+  createdAt    DateTime      @default(now())
+}
+
+model DiegosInvestment {
+  id        Int      @id @default(autoincrement())
+  partner   String // diego | jac
+  amount    Int
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model DiegosBusinessState {
+  id            Int      @id @default(1)
+  businessFunds Int      @default(0)
+  updatedAt     DateTime @updatedAt
+}

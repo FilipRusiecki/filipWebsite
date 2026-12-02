@@ -29,6 +29,8 @@ const Routes = () => {
       <PrivateSet unauthenticated="adminLogin" whileLoadingAuth={() => <div className="dark bg-game-dark min-h-screen flex items-center justify-center"><div className="text-game-light">Loading...</div></div>} role="admin">
         <Route path="/admin/dashboard" page={AdminDashboardPage} name="adminDashboard" />
       </PrivateSet>
+      {/* Hidden — not linked in public nav. Bookmark /diegosgoods */}
+      <Route path="/diegosgoods" page={DiegosGoodsPage} name="diegosGoods" />
       <Route notfound page={NotFoundPage} />
     </Router>
   )
