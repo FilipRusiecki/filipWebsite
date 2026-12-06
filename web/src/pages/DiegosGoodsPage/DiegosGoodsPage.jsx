@@ -1,10 +1,226 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Metadata, useMutation, useQuery, gql } from '@redwoodjs/web'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const STORAGE_KEY = 'diegosGoodsUnlock'
+const CHART_DAYS = 14
 
 const money = (n) => `$${Number(n || 0).toLocaleString()}`
+
+const dayKey = (value) => {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return 'unknown'
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const formatDayLabel = (key) => {
+  if (!key || key === 'unknown') return 'Unknown'
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+const startOfLocalDay = (date = new Date()) => {
+  const d = new Date(date)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+const buildDailyStats = (sales) => {
+  const map = new Map()
+  for (const sale of sales) {
+    const key = dayKey(sale.createdAt)
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        salesCount: 0,
+        gambaCount: 0,
+        saleMoney: 0,
+        gambaMoney: 0,
+        diegoMoney: 0,
+        jacMoney: 0,
+        total: 0,
+        items: [],
+      })
+    }
+    const row = map.get(key)
+    const amount = Number(sale.amount) || 0
+    row.total += amount
+    if (sale.soldBy === 'diego') row.diegoMoney += amount
+    if (sale.soldBy === 'jac') row.jacMoney += amount
+    if (sale.type === 'gamba') {
+      row.gambaCount += 1
+      row.gambaMoney += amount
+    } else {
+      row.salesCount += 1
+      row.saleMoney += amount
+    }
+    row.items.push(sale)
+  }
+  return [...map.values()].sort((a, b) => (a.key < b.key ? 1 : -1))
+}
+
+const buildChartDays = (dailyStats, days = CHART_DAYS) => {
+  const byKey = new Map(dailyStats.map((d) => [d.key, d]))
+  const out = []
+  const today = startOfLocalDay()
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(today)
+    d.setDate(today.getDate() - i)
+    const key = dayKey(d)
+    const row = byKey.get(key)
+    out.push({
+      key,
+      label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      saleMoney: row?.saleMoney || 0,
+      gambaMoney: row?.gambaMoney || 0,
+      diegoMoney: row?.diegoMoney || 0,
+      jacMoney: row?.jacMoney || 0,
+      total: row?.total || 0,
+      count: (row?.salesCount || 0) + (row?.gambaCount || 0),
+    })
+  }
+  return out
+}
+
+const SalesChart = ({ days }) => {
+  const max = Math.max(1, ...days.map((d) => d.total))
+  const w = 640
+  const h = 180
+  const padL = 36
+  const padR = 12
+  const padT = 16
+  const padB = 36
+  const innerW = w - padL - padR
+  const innerH = h - padT - padB
+  const gap = 4
+  const barW = Math.max(8, innerW / days.length - gap)
+
+  return (
+    <div className="overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="min-w-[520px] w-full"
+        role="img"
+        aria-label="Daily sales chart"
+      >
+        {[0.25, 0.5, 0.75, 1].map((t) => {
+          const y = padT + innerH * (1 - t)
+          return (
+            <g key={t}>
+              <line
+                x1={padL}
+                x2={w - padR}
+                y1={y}
+                y2={y}
+                stroke="rgba(224,184,74,0.15)"
+              />
+              <text
+                x={padL - 6}
+                y={y + 3}
+                textAnchor="end"
+                fill="rgba(247,243,234,0.45)"
+                fontSize="9"
+              >
+                {Math.round((max * t) / 1000)}k
+              </text>
+            </g>
+          )
+        })}
+        {days.map((d, i) => {
+          const x = padL + i * (barW + gap)
+          const saleH = (d.saleMoney / max) * innerH
+          const gambaH = (d.gambaMoney / max) * innerH
+          const base = padT + innerH
+          return (
+            <g key={d.key}>
+              <title>
+                {`${d.label}: ${money(d.total)} (${d.count} deals)`}
+              </title>
+              {d.saleMoney > 0 && (
+                <rect
+                  x={x}
+                  y={base - saleH - gambaH}
+                  width={barW}
+                  height={Math.max(1, saleH)}
+                  fill="#e0b84a"
+                />
+              )}
+              {d.gambaMoney > 0 && (
+                <rect
+                  x={x}
+                  y={base - gambaH}
+                  width={barW}
+                  height={Math.max(1, gambaH)}
+                  fill="#38bdf8"
+                />
+              )}
+              {d.total === 0 && (
+                <rect
+                  x={x}
+                  y={base - 2}
+                  width={barW}
+                  height={2}
+                  fill="rgba(247,243,234,0.2)"
+                />
+              )}
+              <text
+                x={x + barW / 2}
+                y={h - 10}
+                textAnchor="middle"
+                fill="rgba(247,243,234,0.55)"
+                fontSize="8"
+              >
+                {d.label}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-[#f7f3ea]/65">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 bg-[#e0b84a]" /> Sales
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 bg-sky-400" /> Gamba
+        </span>
+      </div>
+    </div>
+  )
+}
+
+const PartnerBars = ({ diego, jac }) => {
+  const total = Math.max(1, diego + jac)
+  const diegoPct = Math.round((diego / total) * 100)
+  const jacPct = 100 - diegoPct
+  return (
+    <div>
+      <div className="mb-2 flex justify-between text-xs text-[#f7f3ea]/65">
+        <span>
+          Diego <strong className="text-violet-200">{money(diego)}</strong> (
+          {diegoPct}%)
+        </span>
+        <span>
+          Jac <strong className="text-pink-200">{money(jac)}</strong> ({jacPct}
+          %)
+        </span>
+      </div>
+      <div className="flex h-3 overflow-hidden border border-[#e0b84a]/25">
+        <div
+          className="bg-violet-400/80"
+          style={{ width: `${diegoPct}%` }}
+        />
+        <div className="bg-pink-400/80" style={{ width: `${jacPct}%` }} />
+      </div>
+    </div>
+  )
+}
 
 const BOARD = gql`
   query DiegosGoodsBoard($password: String!) {
@@ -304,6 +520,7 @@ const DiegosGoodsPage = () => {
   const [investPartner, setInvestPartner] = useState('diego')
   const [investAmount, setInvestAmount] = useState('')
   const [fundsDraft, setFundsDraft] = useState('')
+  const [openDay, setOpenDay] = useState(null)
 
   const [unlockMutation] = useMutation(UNLOCK)
   const [seedMutation] = useMutation(SEED)
@@ -359,6 +576,46 @@ const DiegosGoodsPage = () => {
     () => people.filter((p) => p.inStock > 0),
     [people]
   )
+
+  const dailyStats = useMemo(() => buildDailyStats(sales), [sales])
+  const chartDays = useMemo(
+    () => buildChartDays(dailyStats, CHART_DAYS),
+    [dailyStats]
+  )
+
+  const periodStats = useMemo(() => {
+    const todayKey = dayKey(new Date())
+    const weekStart = startOfLocalDay()
+    weekStart.setDate(weekStart.getDate() - 6)
+    const weekStartKey = dayKey(weekStart)
+
+    let todayTotal = 0
+    let todayCount = 0
+    let weekTotal = 0
+    let weekCount = 0
+
+    for (const day of dailyStats) {
+      const count = day.salesCount + day.gambaCount
+      if (day.key === todayKey) {
+        todayTotal = day.total
+        todayCount = count
+      }
+      if (day.key >= weekStartKey) {
+        weekTotal += day.total
+        weekCount += count
+      }
+    }
+
+    const invested = summary?.totalInvested || 0
+    const revenue = summary?.totalRevenue || 0
+    return {
+      todayTotal,
+      todayCount,
+      weekTotal,
+      weekCount,
+      netAfterInvest: revenue - invested,
+    }
+  }, [dailyStats, summary])
 
   const showFlash = (msg) => {
     setFlash(msg)
@@ -617,6 +874,197 @@ const DiegosGoodsPage = () => {
                 </div>
               )}
 
+              {summary && (
+                <section className="mb-6 border border-[#e0b84a]/30 bg-[#141210]/85 p-4">
+                  <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#ffd56a]">
+                        Money & sales by day
+                      </h3>
+                      <p className="mt-1 text-sm text-[#f7f3ea]/55">
+                        Last {CHART_DAYS} days chart · tap a day below for what
+                        sold
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="border border-[#e0b84a]/20 px-3 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[#f7f3ea]/45">
+                          Today
+                        </div>
+                        <div className="font-extrabold text-[#ffd56a]">
+                          {money(periodStats.todayTotal)}
+                        </div>
+                        <div className="text-[10px] text-[#f7f3ea]/45">
+                          {periodStats.todayCount} deals
+                        </div>
+                      </div>
+                      <div className="border border-[#e0b84a]/20 px-3 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[#f7f3ea]/45">
+                          Last 7 days
+                        </div>
+                        <div className="font-extrabold text-[#ffd56a]">
+                          {money(periodStats.weekTotal)}
+                        </div>
+                        <div className="text-[10px] text-[#f7f3ea]/45">
+                          {periodStats.weekCount} deals
+                        </div>
+                      </div>
+                      <div className="border border-[#e0b84a]/20 px-3 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[#f7f3ea]/45">
+                          All revenue
+                        </div>
+                        <div className="font-extrabold text-[#ffd56a]">
+                          {money(summary.totalRevenue)}
+                        </div>
+                      </div>
+                      <div className="border border-[#e0b84a]/20 px-3 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-[#f7f3ea]/45">
+                          Net after invest
+                        </div>
+                        <div className="font-extrabold text-[#ffd56a]">
+                          {money(periodStats.netAfterInvest)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <SalesChart days={chartDays} />
+
+                  <div className="mt-5 mb-5">
+                    <PartnerBars
+                      diego={summary.diegoProfit}
+                      jac={summary.jacProfit}
+                    />
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-left text-sm">
+                      <thead className="text-[10px] uppercase tracking-wider text-[#f7f3ea]/50">
+                        <tr>
+                          <th className="px-2 py-2">Day</th>
+                          <th className="px-2 py-2">Deals</th>
+                          <th className="px-2 py-2">Sales $</th>
+                          <th className="px-2 py-2">Gamba $</th>
+                          <th className="px-2 py-2">Diego</th>
+                          <th className="px-2 py-2">Jac</th>
+                          <th className="px-2 py-2">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dailyStats.length === 0 && (
+                          <tr>
+                            <td
+                              colSpan={7}
+                              className="px-2 py-6 text-center text-[#f7f3ea]/45"
+                            >
+                              No sales logged yet — once you record sales,
+                              days show up here.
+                            </td>
+                          </tr>
+                        )}
+                        {dailyStats.map((day) => {
+                          const isOpen = openDay === day.key
+                          const deals = day.salesCount + day.gambaCount
+                          return (
+                            <Fragment key={day.key}>
+                              <tr
+                                className="cursor-pointer border-t border-[#e0b84a]/15 hover:bg-[#ffd56a]/5"
+                                onClick={() =>
+                                  setOpenDay(isOpen ? null : day.key)
+                                }
+                              >
+                                <td className="px-2 py-2.5 font-semibold text-[#f7f3ea]">
+                                  {formatDayLabel(day.key)}
+                                  <span className="ml-2 text-[10px] text-[#ffd56a]">
+                                    {isOpen ? '▾' : '▸'}
+                                  </span>
+                                </td>
+                                <td className="px-2 py-2.5">{deals}</td>
+                                <td className="px-2 py-2.5 text-yellow-100">
+                                  {money(day.saleMoney)}
+                                </td>
+                                <td className="px-2 py-2.5 text-sky-100">
+                                  {money(day.gambaMoney)}
+                                </td>
+                                <td className="px-2 py-2.5 text-violet-200">
+                                  {money(day.diegoMoney)}
+                                </td>
+                                <td className="px-2 py-2.5 text-pink-200">
+                                  {money(day.jacMoney)}
+                                </td>
+                                <td className="px-2 py-2.5 font-extrabold text-[#ffd56a]">
+                                  {money(day.total)}
+                                </td>
+                              </tr>
+                              {isOpen && (
+                                <tr className="border-t border-[#e0b84a]/10 bg-[#0b0a09]/60">
+                                  <td colSpan={7} className="px-3 py-3">
+                                    <ul className="space-y-2">
+                                      {day.items.map((s) => (
+                                        <li
+                                          key={s.id}
+                                          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                                        >
+                                          <span className="inline-flex flex-wrap items-center gap-2">
+                                            <span className="font-bold uppercase text-[#ffd56a]">
+                                              {s.type}
+                                            </span>
+                                            {s.plushie?.image ? (
+                                              <img
+                                                src={s.plushie.image}
+                                                alt=""
+                                                className="h-7 w-7 bg-black object-contain"
+                                              />
+                                            ) : null}
+                                            {s.plushie?.name}
+                                            {s.type === 'gamba' &&
+                                              s.wonPlushie && (
+                                                <span className="text-[#f7f3ea]/55">
+                                                  → {s.wonPlushie.name}
+                                                </span>
+                                              )}
+                                            <span className="text-[#f7f3ea]/55">
+                                              {money(s.amount)} · {s.soldBy}
+                                            </span>
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={async (e) => {
+                                              e.stopPropagation()
+                                              if (
+                                                !window.confirm(
+                                                  'Undo this entry? Stock + funds will reverse.'
+                                                )
+                                              )
+                                                return
+                                              await deleteSale({
+                                                variables: {
+                                                  password,
+                                                  id: s.id,
+                                                },
+                                              })
+                                              showFlash('Undone')
+                                              await refresh()
+                                            }}
+                                            className="text-[10px] font-bold uppercase text-red-300"
+                                          >
+                                            Undo
+                                          </button>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
               <TierTable
                 title="Animals"
                 badge="10k"
@@ -751,16 +1199,22 @@ const DiegosGoodsPage = () => {
               </div>
 
               <section className="border border-[#e0b84a]/30 bg-[#141210]/80 p-4">
-                <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.18em] text-[#ffd56a]">
-                  Recent sales & gambas
+                <h3 className="mb-1 text-xs font-extrabold uppercase tracking-[0.18em] text-[#ffd56a]">
+                  Latest activity
                 </h3>
+                <p className="mb-3 text-sm text-[#f7f3ea]/45">
+                  Full day breakdown is in Money & sales by day above.
+                </p>
                 <ul className="space-y-2">
-                  {sales.slice(0, 25).map((s) => (
+                  {sales.slice(0, 8).map((s) => (
                     <li
                       key={s.id}
                       className="flex flex-wrap items-center justify-between gap-2 border border-[#e0b84a]/15 px-3 py-2 text-sm"
                     >
                       <div>
+                        <span className="mr-2 text-[10px] text-[#f7f3ea]/45">
+                          {formatDayLabel(dayKey(s.createdAt))}
+                        </span>
                         <span className="mr-2 font-bold uppercase text-[#ffd56a]">
                           {s.type}
                         </span>
@@ -777,32 +1231,23 @@ const DiegosGoodsPage = () => {
                           {s.plushie?.name}
                         </span>
                         {s.type === 'gamba' && s.wonPlushie && (
-                          <span className="inline-flex items-center gap-2 text-[#f7f3ea]/60">
+                          <span className="text-[#f7f3ea]/60">
                             {' '}
-                            → won{' '}
-                            {s.wonPlushie.image ? (
-                              <img
-                                src={s.wonPlushie.image}
-                                alt=""
-                                className="h-8 w-8 bg-black object-contain"
-                              />
-                            ) : (
-                              s.wonPlushie.emoji
-                            )}{' '}
-                            {s.wonPlushie.name}
+                            → {s.wonPlushie.name}
                           </span>
                         )}
                         <span className="ml-2 text-[#f7f3ea]/55">
-                          {money(s.amount)} · by{' '}
-                          <strong className="text-[#f7f3ea]">
-                            {s.soldBy}
-                          </strong>
+                          {money(s.amount)} · {s.soldBy}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={async () => {
-                          if (!window.confirm('Undo this entry? Stock + funds will reverse.'))
+                          if (
+                            !window.confirm(
+                              'Undo this entry? Stock + funds will reverse.'
+                            )
+                          )
                             return
                           await deleteSale({
                             variables: { password, id: s.id },
