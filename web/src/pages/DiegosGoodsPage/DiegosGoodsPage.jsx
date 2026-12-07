@@ -7,6 +7,23 @@ const CHART_DAYS = 14
 
 const money = (n) => `$${Number(n || 0).toLocaleString()}`
 
+const imgSrc = (path) => {
+  if (!path) return ''
+  // Encode path segments so filenames with [ ] work in browsers
+  return path
+    .split('/')
+    .map((part, i) => (i === 0 ? part : encodeURIComponent(part)))
+    .join('/')
+}
+
+const gambaPriceFor = (plushie) => {
+  if (plushie?.tier === 'slime') return 15000
+  if (plushie?.tier === 'people') return 10000
+  return 10000
+}
+
+const canDirectSale = (plushie) => plushie?.tier !== 'slime'
+
 const dayKey = (value) => {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return 'unknown'
@@ -422,7 +439,7 @@ const TierTable = ({
                 >
                   {p.image ? (
                     <img
-                      src={p.image}
+                      src={imgSrc(p.image)}
                       alt={p.name}
                       className="h-14 w-14 rounded-sm border border-[#e0b84a]/35 bg-black object-contain"
                     />
@@ -432,7 +449,9 @@ const TierTable = ({
                   <span>
                     {p.name}
                     <div className="text-[10px] font-normal text-[#f7f3ea]/45">
-                      {money(p.price)} · ship {p.cultShipment}
+                      {p.tier === 'slime'
+                        ? `Gamba ${money(15000)} only`
+                        : `${money(p.price)} · ship ${p.cultShipment}`}
                     </div>
                   </span>
                 </button>
@@ -470,14 +489,16 @@ const TierTable = ({
               </td>
               <td className="px-3 py-2.5">
                 <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    disabled={p.inStock < 1}
-                    onClick={() => onSale(p)}
-                    className="border border-[#e0b84a]/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffd56a] disabled:opacity-30"
-                  >
-                    {p.price > 0 ? '+ Sale' : '+ Give'}
-                  </button>
+                  {canDirectSale(p) && (
+                    <button
+                      type="button"
+                      disabled={p.inStock < 1}
+                      onClick={() => onSale(p)}
+                      className="border border-[#e0b84a]/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffd56a] disabled:opacity-30"
+                    >
+                      {p.price > 0 ? '+ Sale' : '+ Give'}
+                    </button>
+                  )}
                   {showGamba && p.gambaEnabled && (
                     <button
                       type="button"
@@ -572,10 +593,14 @@ const DiegosGoodsPage = () => {
     () => plushies.filter((p) => p.tier === 'free'),
     [plushies]
   )
-  const gambaTargets = useMemo(
-    () => people.filter((p) => p.inStock > 0),
-    [people]
+  const slimes = useMemo(
+    () => plushies.filter((p) => p.tier === 'slime'),
+    [plushies]
   )
+  const gambaTargets = useMemo(() => {
+    const tier = modal?.plushie?.tier || 'people'
+    return plushies.filter((p) => p.tier === tier && p.inStock > 0)
+  }, [plushies, modal])
 
   const dailyStats = useMemo(() => buildDailyStats(sales), [sales])
   const chartDays = useMemo(
@@ -786,8 +811,8 @@ const DiegosGoodsPage = () => {
                 DiegosGoods
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-[#f7f3ea]/65">
-                Plushie tracker — animals 10k, people 20k (gamba 10k), stock,
-                who sold, investments, business funds.
+                Plushie tracker — animals 10k, people 20k (gamba 10k), slimes
+                gamba-only 15k, stock, who sold, investments, business funds.
               </p>
             </div>
             {unlocked && (
@@ -1011,7 +1036,7 @@ const DiegosGoodsPage = () => {
                                             </span>
                                             {s.plushie?.image ? (
                                               <img
-                                                src={s.plushie.image}
+                                                src={imgSrc(s.plushie.image)}
                                                 alt=""
                                                 className="h-7 w-7 bg-black object-contain"
                                               />
@@ -1079,6 +1104,16 @@ const DiegosGoodsPage = () => {
                 title="People"
                 badge="20k · gamba 10k"
                 rows={people}
+                showGamba
+                onSale={openSale}
+                onGamba={openGamba}
+                onStock={handleStock}
+                onRename={handleRename}
+              />
+              <TierTable
+                title="Slimes"
+                badge="Gamba only · 15k"
+                rows={slimes}
                 showGamba
                 onSale={openSale}
                 onGamba={openGamba}
@@ -1221,7 +1256,7 @@ const DiegosGoodsPage = () => {
                         <span className="inline-flex items-center gap-2">
                           {s.plushie?.image ? (
                             <img
-                              src={s.plushie.image}
+                              src={imgSrc(s.plushie.image)}
                               alt=""
                               className="h-8 w-8 bg-black object-contain"
                             />
@@ -1231,9 +1266,17 @@ const DiegosGoodsPage = () => {
                           {s.plushie?.name}
                         </span>
                         {s.type === 'gamba' && s.wonPlushie && (
-                          <span className="text-[#f7f3ea]/60">
+                          <span className="inline-flex items-center gap-2 text-[#f7f3ea]/60">
                             {' '}
-                            → {s.wonPlushie.name}
+                            →{' '}
+                            {s.wonPlushie.image ? (
+                              <img
+                                src={imgSrc(s.wonPlushie.image)}
+                                alt=""
+                                className="h-8 w-8 bg-black object-contain"
+                              />
+                            ) : null}{' '}
+                            {s.wonPlushie.name}
                           </span>
                         )}
                         <span className="ml-2 text-[#f7f3ea]/55">
@@ -1293,7 +1336,7 @@ const DiegosGoodsPage = () => {
                 <div className="mb-4 flex items-center gap-3 text-sm text-[#f7f3ea]/65">
                   {modal.plushie.image ? (
                     <img
-                      src={modal.plushie.image}
+                      src={imgSrc(modal.plushie.image)}
                       alt=""
                       className="h-16 w-16 border border-[#e0b84a]/35 bg-black object-contain"
                     />
@@ -1306,7 +1349,7 @@ const DiegosGoodsPage = () => {
                     </div>
                     {modal.type === 'sale'
                       ? money(modal.plushie.price)
-                      : '$10,000 gamba'}
+                      : `${money(gambaPriceFor(modal.plushie))} gamba`}
                   </div>
                 </div>
 

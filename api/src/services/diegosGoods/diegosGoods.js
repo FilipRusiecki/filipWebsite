@@ -5,14 +5,36 @@ import { requireDiegosGoodsAccess } from 'src/lib/diegosGoodsAuth'
 
 const PARTNERS = new Set(['diego', 'jac'])
 const TIERS = {
-  animal: { price: 10000, gambaEnabled: false },
-  people: { price: 20000, gambaEnabled: true },
-  free: { price: 0, gambaEnabled: false },
+  animal: {
+    price: 10000,
+    gambaEnabled: false,
+    gambaPrice: 0,
+    saleEnabled: true,
+  },
+  people: {
+    price: 20000,
+    gambaEnabled: true,
+    gambaPrice: 10000,
+    saleEnabled: true,
+  },
+  slime: {
+    price: 0,
+    gambaEnabled: true,
+    gambaPrice: 15000,
+    saleEnabled: false,
+  },
+  free: {
+    price: 0,
+    gambaEnabled: false,
+    gambaPrice: 0,
+    saleEnabled: true,
+  },
 }
 
 const IMG = (file) => `/images/diegos-goods/${file}`
+const SLIME_IMG = (file) => `/images/diegos-goods/slimes/${file}`
 
-/** Official DiegosGoods catalog — animals 10k, people 20k */
+/** Official DiegosGoods catalog — animals 10k, people 20k, slimes gamba 15k */
 const DEFAULT_PLUSHIES = [
   {
     slug: 'bm',
@@ -109,6 +131,111 @@ const DEFAULT_PLUSHIES = [
     image: IMG('sammie.png'),
     tier: 'people',
     sortOrder: 16,
+  },
+  // Slimes — gamba only @ 15k, 10 each
+  {
+    slug: 'slime-cloud-blue',
+    name: 'Cloud Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('1SlimeCloudBlue.png'),
+    tier: 'slime',
+    sortOrder: 31,
+  },
+  {
+    slug: 'slime-leaf-blue',
+    name: 'Leaf Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('1SlimeLeafBlue.png'),
+    tier: 'slime',
+    sortOrder: 32,
+  },
+  {
+    slug: 'slime-pearl-blue',
+    name: 'Pearl Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('1SlimePearlBlue.png'),
+    tier: 'slime',
+    sortOrder: 33,
+  },
+  {
+    slug: 'slime-snowflake-blue',
+    name: 'Snowflake Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('1SlimeSnowFlakeBlue.png'),
+    tier: 'slime',
+    sortOrder: 34,
+  },
+  {
+    slug: 'slime-rose-fairy-purple',
+    name: 'Rose Fairy Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('2RoseFairySlime[Purple].png'),
+    tier: 'slime',
+    sortOrder: 35,
+  },
+  {
+    slug: 'slime-cotton-candy-purple',
+    name: 'Cotton Candy Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('2SlimeCottonCandyPurple.png'),
+    tier: 'slime',
+    sortOrder: 36,
+  },
+  {
+    slug: 'slime-heart-wand-purple',
+    name: 'Heart Wand Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('2SlimeHeartWandPurple.png'),
+    tier: 'slime',
+    sortOrder: 37,
+  },
+  {
+    slug: 'slime-casino-pink',
+    name: 'Casino Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('3CasinoSlime[Pink].png'),
+    tier: 'slime',
+    sortOrder: 38,
+  },
+  {
+    slug: 'slime-lightning-pink',
+    name: 'Lightning Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('3LightningSlime[Pink].png'),
+    tier: 'slime',
+    sortOrder: 39,
+  },
+  {
+    slug: 'slime-ufo-pink',
+    name: 'UFO Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('3UfoSlime[Pink].png'),
+    tier: 'slime',
+    sortOrder: 40,
+  },
+  {
+    slug: 'slime-spirit-red',
+    name: 'Spirit Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('4SpiritSlime[Red].png'),
+    tier: 'slime',
+    sortOrder: 41,
+  },
+  {
+    slug: 'slime-fire-king-gold',
+    name: 'Fire King Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('5FireKingSlime[Gold].png'),
+    tier: 'slime',
+    sortOrder: 42,
+  },
+  {
+    slug: 'slime-gamba-queen',
+    name: 'Gamba Queen Slime',
+    emoji: '🫧',
+    image: SLIME_IMG('6GambaQueenSlime[FullCollection].png'),
+    tier: 'slime',
+    sortOrder: 43,
   },
 ]
 
@@ -355,6 +482,10 @@ export const recordDiegosSale = async ({ password, input }) => {
   })
   if (!plushie) throw new UserInputError('Plushie not found')
   if (plushie.inStock < 1) throw new UserInputError('Out of stock')
+  const tierDefaults = TIERS[plushie.tier] || TIERS.animal
+  if (tierDefaults.saleEnabled === false) {
+    throw new UserInputError('This plushie is gamba-only')
+  }
 
   const amount = plushie.price
   const [sale] = await db.$transaction([
@@ -390,7 +521,7 @@ export const recordDiegosGamba = async ({ password, input }) => {
   })
   if (!plushie) throw new UserInputError('Plushie not found')
   if (!plushie.gambaEnabled) {
-    throw new UserInputError('Gamba is only for people plushies')
+    throw new UserInputError('Gamba is not enabled for this plushie')
   }
 
   const won = await db.diegosPlushie.findUnique({
@@ -398,8 +529,11 @@ export const recordDiegosGamba = async ({ password, input }) => {
   })
   if (!won) throw new UserInputError('Won plushie not found')
   if (won.inStock < 1) throw new UserInputError('Won plushie is out of stock')
+  if (won.tier !== plushie.tier) {
+    throw new UserInputError('Won plushie must be from the same collection')
+  }
 
-  const amount = 10000
+  const amount = TIERS[plushie.tier]?.gambaPrice || 10000
   const [sale] = await db.$transaction([
     db.diegosSale.create({
       data: {
