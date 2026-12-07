@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Metadata, useMutation, useQuery, gql } from '@redwoodjs/web'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -571,6 +571,22 @@ const DiegosGoodsPage = () => {
     fetchPolicy: 'network-only',
   })
 
+  const syncedRef = useRef(false)
+
+  // Keep catalog current (new collections like slimes) even if already unlocked
+  useEffect(() => {
+    if (!unlocked || !password || syncedRef.current) return
+    syncedRef.current = true
+    ;(async () => {
+      try {
+        await seedMutation({ variables: { password } })
+        await refetch()
+      } catch {
+        syncedRef.current = false
+      }
+    })()
+  }, [unlocked, password, seedMutation, refetch])
+
   const board = data?.diegosGoodsBoard
   const plushies = board?.plushies || []
   const sales = board?.sales || []
@@ -671,6 +687,7 @@ const DiegosGoodsPage = () => {
 
   const handleLock = () => {
     sessionStorage.removeItem(STORAGE_KEY)
+    syncedRef.current = false
     setUnlocked(false)
     setPassword('')
     setModal(null)
