@@ -1215,7 +1215,7 @@ const DiegosGoodsPage = () => {
                     <input
                       type="number"
                       min="1"
-                      step="1000"
+                      step="1"
                       value={investAmount}
                       onChange={(e) => setInvestAmount(e.target.value)}
                       placeholder="Amount"
