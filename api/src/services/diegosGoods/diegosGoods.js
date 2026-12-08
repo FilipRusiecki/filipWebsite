@@ -273,12 +273,24 @@ const ensureBusinessState = async () => {
   })
 }
 
+const partnerStockField = (partner) =>
+  partner === 'jac' ? 'jacStock' : 'diegoStock'
+
+const partnerStock = (plushie, partner) => {
+  const field = partnerStockField(partner)
+  return Math.max(0, Number(plushie?.[field]) || 0)
+}
+
+const totalStockOf = (plushie) =>
+  partnerStock(plushie, 'diego') + partnerStock(plushie, 'jac')
+
 const withStats = (plushie, sales) => {
   const mine = sales.filter((s) => s.plushieId === plushie.id)
   const sold = mine.filter((s) => s.type === 'sale')
   const gambas = mine.filter((s) => s.type === 'gamba')
   return {
     ...plushie,
+    inStock: totalStockOf(plushie),
     soldCount: sold.length,
     soldMoney: sold.reduce((sum, s) => sum + s.amount, 0),
     gambaCount: gambas.length,
@@ -308,7 +320,7 @@ const buildSummary = (plushies, sales, investments, businessFunds) => {
     totalSoldMoney,
     totalGambaMoney,
     totalRevenue: totalSoldMoney + totalGambaMoney,
-    totalStock: plushies.reduce((sum, p) => sum + p.inStock, 0),
+    totalStock: plushies.reduce((sum, p) => sum + totalStockOf(p), 0),
     diegoProfit,
     jacProfit,
     diegoInvested,
@@ -386,7 +398,8 @@ export const seedDiegosPlushies = async ({ password }) => {
       where: { slug: data.slug },
       create: {
         ...data,
-        inStock: 10,
+        diegoStock: 5,
+        jacStock: 5,
         cultShipment: 10,
       },
       update: {
@@ -411,8 +424,14 @@ export const createDiegosPlushie = async ({ password, input }) => {
   const defaults = TIERS[tier]
   const cultShipment =
     input.cultShipment == null ? 10 : Math.max(0, Number(input.cultShipment) || 0)
-  const inStock =
-    input.inStock == null ? cultShipment : Math.max(0, Number(input.inStock) || 0)
+  const diegoStock =
+    input.diegoStock == null
+      ? Math.ceil(cultShipment / 2)
+      : Math.max(0, Number(input.diegoStock) || 0)
+  const jacStock =
+    input.jacStock == null
+      ? Math.floor(cultShipment / 2)
+      : Math.max(0, Number(input.jacStock) || 0)
   const slug =
     cleanText(input.slug, 40)?.toLowerCase().replace(/[^a-z0-9-_]/g, '') ||
     `plushie-${Date.now()}`
@@ -428,7 +447,8 @@ export const createDiegosPlushie = async ({ password, input }) => {
         input.price == null ? defaults.price : Math.max(0, Number(input.price) || 0),
       gambaEnabled:
         input.gambaEnabled == null ? defaults.gambaEnabled : !!input.gambaEnabled,
-      inStock,
+      diegoStock,
+      jacStock,
       cultShipment,
       sortOrder: input.sortOrder == null ? 0 : Number(input.sortOrder) || 0,
     },
@@ -456,8 +476,11 @@ export const updateDiegosPlushie = async ({ password, input }) => {
   }
   if (input.price !== undefined) data.price = Math.max(0, Number(input.price) || 0)
   if (input.gambaEnabled !== undefined) data.gambaEnabled = !!input.gambaEnabled
-  if (input.inStock !== undefined) {
-    data.inStock = Math.max(0, Number(input.inStock) || 0)
+  if (input.diegoStock !== undefined) {
+    data.diegoStock = Math.max(0, Number(input.diegoStock) || 0)
+  }
+  if (input.jacStock !== undefined) {
+    data.jacStock = Math.max(0, Number(input.jacStock) || 0)
   }
   if (input.cultShipment !== undefined) {
     data.cultShipment = Math.max(0, Number(input.cultShipment) || 0)
@@ -481,7 +504,10 @@ export const recordDiegosSale = async ({ password, input }) => {
     where: { id: input.plushieId },
   })
   if (!plushie) throw new UserInputError('Plushie not found')
-  if (plushie.inStock < 1) throw new UserInputError('Out of stock')
+  const field = partnerStockField(soldBy)
+  if (partnerStock(plushie, soldBy) < 1) {
+    throw new UserInputError(`Out of stock on ${soldBy}`)
+  }
   const tierDefaults = TIERS[plushie.tier] || TIERS.animal
   if (tierDefaults.saleEnabled === false) {
     throw new UserInputError('This plushie is gamba-only')
@@ -501,7 +527,7 @@ export const recordDiegosSale = async ({ password, input }) => {
     }),
     db.diegosPlushie.update({
       where: { id: plushie.id },
-      data: { inStock: { decrement: 1 } },
+      data: { [field]: { decrement: 1 } },
     }),
     db.diegosBusinessState.upsert({
       where: { id: 1 },
@@ -528,9 +554,12 @@ export const recordDiegosGamba = async ({ password, input }) => {
     where: { id: input.wonPlushieId },
   })
   if (!won) throw new UserInputError('Won plushie not found')
-  if (won.inStock < 1) throw new UserInputError('Won plushie is out of stock')
   if (won.tier !== plushie.tier) {
     throw new UserInputError('Won plushie must be from the same collection')
+  }
+  const field = partnerStockField(soldBy)
+  if (partnerStock(won, soldBy) < 1) {
+    throw new UserInputError(`Out of stock on ${soldBy} for that win`)
   }
 
   const amount = TIERS[plushie.tier]?.gambaPrice || 10000
@@ -548,7 +577,7 @@ export const recordDiegosGamba = async ({ password, input }) => {
     }),
     db.diegosPlushie.update({
       where: { id: won.id },
-      data: { inStock: { decrement: 1 } },
+      data: { [field]: { decrement: 1 } },
     }),
     db.diegosBusinessState.upsert({
       where: { id: 1 },
@@ -569,6 +598,7 @@ export const deleteDiegosSale = async ({ password, id }) => {
     sale.type === 'gamba' && sale.wonPlushieId
       ? sale.wonPlushieId
       : sale.plushieId
+  const field = partnerStockField(sale.soldBy)
 
   const [deleted] = await db.$transaction([
     db.diegosSale.delete({
@@ -577,7 +607,7 @@ export const deleteDiegosSale = async ({ password, id }) => {
     }),
     db.diegosPlushie.update({
       where: { id: restockId },
-      data: { inStock: { increment: 1 } },
+      data: { [field]: { increment: 1 } },
     }),
     db.diegosBusinessState.upsert({
       where: { id: 1 },
@@ -621,6 +651,10 @@ export const setDiegosBusinessFunds = async ({ password, amount }) => {
 
 /** Defaults when nested plushie objects don't include board stats */
 export const DiegosPlushie = {
+  diegoStock: (_args, { root }) => root.diegoStock ?? 0,
+  jacStock: (_args, { root }) => root.jacStock ?? 0,
+  inStock: (_args, { root }) =>
+    root.inStock ?? totalStockOf(root),
   soldCount: (_args, { root }) => root.soldCount ?? 0,
   soldMoney: (_args, { root }) => root.soldMoney ?? 0,
   gambaCount: (_args, { root }) => root.gambaCount ?? 0,

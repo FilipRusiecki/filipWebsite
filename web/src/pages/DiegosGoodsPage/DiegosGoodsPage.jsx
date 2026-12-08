@@ -251,6 +251,8 @@ const BOARD = gql`
         tier
         price
         gambaEnabled
+        diegoStock
+        jacStock
         inStock
         cultShipment
         sortOrder
@@ -384,6 +386,26 @@ const SET_FUNDS = gql`
   }
 `
 
+const StockInput = ({ value, onCommit, tone = 'emerald' }) => (
+  <input
+    type="number"
+    min="0"
+    defaultValue={value}
+    key={value}
+    onBlur={(e) => {
+      const next = Number(e.target.value)
+      if (Number.isFinite(next) && next !== value) onCommit(next)
+    }}
+    className={`w-14 border bg-[#0b0a09] px-1.5 py-1 text-sm font-bold outline-none ${
+      tone === 'violet'
+        ? 'border-violet-400/40 text-violet-100'
+        : tone === 'pink'
+          ? 'border-pink-400/40 text-pink-100'
+          : 'border-emerald-400/30 text-emerald-100'
+    }`}
+  />
+)
+
 const TierTable = ({
   title,
   badge,
@@ -418,8 +440,12 @@ const TierTable = ({
                 </th>
               </>
             )}
+            <th className="px-3 py-2 bg-violet-500/20 text-violet-100">
+              Diego
+            </th>
+            <th className="px-3 py-2 bg-pink-500/20 text-pink-100">Jac</th>
             <th className="px-3 py-2 bg-emerald-500/20 text-emerald-100">
-              In stock
+              Total
             </th>
             <th className="px-3 py-2">Actions</th>
           </tr>
@@ -472,27 +498,29 @@ const TierTable = ({
                   </td>
                 </>
               )}
-              <td className="px-3 py-2.5 bg-emerald-500/10">
-                <input
-                  type="number"
-                  min="0"
-                  defaultValue={p.inStock}
-                  key={`${p.id}-${p.inStock}`}
-                  onBlur={(e) => {
-                    const next = Number(e.target.value)
-                    if (Number.isFinite(next) && next !== p.inStock) {
-                      onStock(p.id, next)
-                    }
-                  }}
-                  className="w-16 border border-emerald-400/30 bg-[#0b0a09] px-2 py-1 text-sm font-bold text-emerald-100 outline-none"
+              <td className="px-3 py-2.5 bg-violet-500/10">
+                <StockInput
+                  value={p.diegoStock ?? 0}
+                  tone="violet"
+                  onCommit={(next) => onStock(p.id, { diegoStock: next })}
                 />
+              </td>
+              <td className="px-3 py-2.5 bg-pink-500/10">
+                <StockInput
+                  value={p.jacStock ?? 0}
+                  tone="pink"
+                  onCommit={(next) => onStock(p.id, { jacStock: next })}
+                />
+              </td>
+              <td className="px-3 py-2.5 bg-emerald-500/10 font-bold text-emerald-100">
+                {(p.diegoStock ?? 0) + (p.jacStock ?? 0)}
               </td>
               <td className="px-3 py-2.5">
                 <div className="flex flex-wrap gap-1.5">
                   {canDirectSale(p) && (
                     <button
                       type="button"
-                      disabled={p.inStock < 1}
+                      disabled={(p.diegoStock ?? 0) + (p.jacStock ?? 0) < 1}
                       onClick={() => onSale(p)}
                       className="border border-[#e0b84a]/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ffd56a] disabled:opacity-30"
                     >
@@ -515,7 +543,7 @@ const TierTable = ({
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={showGamba ? 7 : 5}
+                colSpan={showGamba ? 9 : 7}
                 className="px-3 py-6 text-center text-[#f7f3ea]/45"
               >
                 No plushies in this tier yet.
@@ -615,8 +643,13 @@ const DiegosGoodsPage = () => {
   )
   const gambaTargets = useMemo(() => {
     const tier = modal?.plushie?.tier || 'people'
-    return plushies.filter((p) => p.tier === tier && p.inStock > 0)
-  }, [plushies, modal])
+    const holder = modal ? soldBy : 'diego'
+    return plushies.filter((p) => {
+      if (p.tier !== tier) return false
+      const stock = holder === 'jac' ? p.jacStock : p.diegoStock
+      return (stock ?? 0) > 0
+    })
+  }, [plushies, modal, soldBy])
 
   const dailyStats = useMemo(() => buildDailyStats(sales), [sales])
   const chartDays = useMemo(
@@ -693,16 +726,30 @@ const DiegosGoodsPage = () => {
     setModal(null)
   }
 
+  const pickHolder = (plushie) => {
+    if ((plushie.diegoStock ?? 0) > 0) return 'diego'
+    if ((plushie.jacStock ?? 0) > 0) return 'jac'
+    return 'diego'
+  }
+
   const openSale = (plushie) => {
     setModal({ type: 'sale', plushie })
-    setSoldBy('diego')
+    setSoldBy(pickHolder(plushie))
     setNote('')
   }
 
   const openGamba = (plushie) => {
+    const holder = pickHolder(plushie)
     setModal({ type: 'gamba', plushie })
-    setSoldBy('diego')
-    setWonPlushieId(String(plushie.id))
+    setSoldBy(holder)
+    const stockKey = holder === 'jac' ? 'jacStock' : 'diegoStock'
+    const win =
+      (plushie[stockKey] ?? 0) > 0
+        ? plushie
+        : plushies.find(
+            (p) => p.tier === plushie.tier && (p[stockKey] ?? 0) > 0
+          )
+    setWonPlushieId(win ? String(win.id) : '')
     setNote('')
   }
 
@@ -743,10 +790,10 @@ const DiegosGoodsPage = () => {
     }
   }
 
-  const handleStock = async (id, inStock) => {
+  const handleStock = async (id, patch) => {
     try {
       await updatePlushie({
-        variables: { password, input: { id, inStock } },
+        variables: { password, input: { id, ...patch } },
       })
       await refresh()
     } catch (err) {
@@ -1378,7 +1425,26 @@ const DiegosGoodsPage = () => {
                     <button
                       key={p}
                       type="button"
-                      onClick={() => setSoldBy(p)}
+                      onClick={() => {
+                        setSoldBy(p)
+                        if (modal?.type === 'gamba') {
+                          const stockKey =
+                            p === 'jac' ? 'jacStock' : 'diegoStock'
+                          const stillOk = plushies.find(
+                            (x) =>
+                              x.id === Number(wonPlushieId) &&
+                              (x[stockKey] ?? 0) > 0
+                          )
+                          if (!stillOk) {
+                            const next = plushies.find(
+                              (x) =>
+                                x.tier === modal.plushie.tier &&
+                                (x[stockKey] ?? 0) > 0
+                            )
+                            setWonPlushieId(next ? String(next.id) : '')
+                          }
+                        }
+                      }}
                       className={`flex-1 border px-3 py-2 text-sm font-bold uppercase ${
                         soldBy === p
                           ? 'border-[#ffd56a] bg-[#e0b84a]/20 text-[#ffd56a]'
@@ -1403,7 +1469,8 @@ const DiegosGoodsPage = () => {
                     >
                       {gambaTargets.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} (stock {p.inStock})
+                          {p.name} ({soldBy} stock{' '}
+                          {soldBy === 'jac' ? p.jacStock : p.diegoStock})
                         </option>
                       ))}
                     </select>

@@ -149,7 +149,8 @@ model DiegosPlushie {
   tier         String // animal | people | free
   price        Int // 10000 | 20000 | 0
   gambaEnabled Boolean      @default(false)
-  inStock      Int          @default(0)
+  diegoStock   Int          @default(0) // stock held by Diego
+  jacStock     Int          @default(0) // stock held by Jac
   cultShipment Int          @default(10) // original shipment size
   sortOrder    Int          @default(0)
   createdAt    DateTime     @default(now())

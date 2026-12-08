@@ -10,6 +10,8 @@ export const schema = gql`
     tier: String!
     price: Int!
     gambaEnabled: Boolean!
+    diegoStock: Int!
+    jacStock: Int!
     inStock: Int!
     cultShipment: Int!
     sortOrder: Int!
@@ -80,7 +82,8 @@ export const schema = gql`
     tier: String!
     price: Int
     gambaEnabled: Boolean
-    inStock: Int
+    diegoStock: Int
+    jacStock: Int
     cultShipment: Int
     sortOrder: Int
   }
@@ -94,7 +97,8 @@ export const schema = gql`
     tier: String
     price: Int
     gambaEnabled: Boolean
-    inStock: Int
+    diegoStock: Int
+    jacStock: Int
     cultShipment: Int
     sortOrder: Int
   }
