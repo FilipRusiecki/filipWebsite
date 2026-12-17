@@ -641,6 +641,10 @@ const DiegosGoodsPage = () => {
     () => plushies.filter((p) => p.tier === 'slime'),
     [plushies]
   )
+  const specials = useMemo(
+    () => plushies.filter((p) => p.tier === 'special'),
+    [plushies]
+  )
   const gambaTargets = useMemo(() => {
     const tier = modal?.plushie?.tier || 'people'
     const holder = modal ? soldBy : 'diego'
@@ -875,8 +879,8 @@ const DiegosGoodsPage = () => {
                 DiegosGoods
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-[#f7f3ea]/65">
-                Plushie tracker — animals 10k, people 20k (gamba 10k), slimes
-                gamba-only 15k, stock, who sold, investments, business funds.
+                Plushie tracker — animals 10k, people 20k (gamba 10k), specials
+                20k, slimes gamba-only 15k, per-person stock, money tools.
               </p>
             </div>
             {unlocked && (
@@ -1169,6 +1173,16 @@ const DiegosGoodsPage = () => {
                 badge="20k · gamba 10k"
                 rows={people}
                 showGamba
+                onSale={openSale}
+                onGamba={openGamba}
+                onStock={handleStock}
+                onRename={handleRename}
+              />
+              <TierTable
+                title="Specials"
+                badge="20k"
+                rows={specials}
+                showGamba={false}
                 onSale={openSale}
                 onGamba={openGamba}
                 onStock={handleStock}

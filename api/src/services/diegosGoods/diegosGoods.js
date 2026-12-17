@@ -23,6 +23,12 @@ const TIERS = {
     gambaPrice: 15000,
     saleEnabled: false,
   },
+  special: {
+    price: 20000,
+    gambaEnabled: false,
+    gambaPrice: 0,
+    saleEnabled: true,
+  },
   free: {
     price: 0,
     gambaEnabled: false,
@@ -34,7 +40,7 @@ const TIERS = {
 const IMG = (file) => `/images/diegos-goods/${file}`
 const SLIME_IMG = (file) => `/images/diegos-goods/slimes/${file}`
 
-/** Official DiegosGoods catalog — animals 10k, people 20k, slimes gamba 15k */
+/** Official DiegosGoods catalog — animals 10k, people 20k, specials 20k, slimes gamba 15k */
 const DEFAULT_PLUSHIES = [
   {
     slug: 'bm',
@@ -237,6 +243,51 @@ const DEFAULT_PLUSHIES = [
     tier: 'slime',
     sortOrder: 43,
   },
+  // Specials — 20k sale, custom per-person stock
+  {
+    slug: 'foxy',
+    name: 'Foxy',
+    emoji: '🦊',
+    image: IMG('foxy.png'),
+    tier: 'special',
+    sortOrder: 51,
+    diegoStock: 5,
+    jacStock: 5,
+    cultShipment: 10,
+  },
+  {
+    slug: 'snowfoxy',
+    name: 'Snow Foxy',
+    emoji: '🦊',
+    image: IMG('snowfoxy.png'),
+    tier: 'special',
+    sortOrder: 52,
+    diegoStock: 5,
+    jacStock: 5,
+    cultShipment: 10,
+  },
+  {
+    slug: 'medic-dove',
+    name: 'Medic Dove',
+    emoji: '🕊️',
+    image: IMG('medicDove.png'),
+    tier: 'special',
+    sortOrder: 53,
+    diegoStock: 5,
+    jacStock: 5,
+    cultShipment: 10,
+  },
+  {
+    slug: 'duck',
+    name: 'Rain Duck',
+    emoji: '🦆',
+    image: IMG('duck.png'),
+    tier: 'special',
+    sortOrder: 54,
+    diegoStock: 10,
+    jacStock: 10,
+    cultShipment: 20,
+  },
 ]
 
 const cleanText = (value, max = 500) => {
@@ -368,9 +419,13 @@ const catalogRow = (p) => {
     emoji: p.emoji,
     image: p.image,
     tier,
-    price: defaults.price,
-    gambaEnabled: defaults.gambaEnabled,
+    price: p.price == null ? defaults.price : Math.max(0, Number(p.price) || 0),
+    gambaEnabled:
+      p.gambaEnabled == null ? defaults.gambaEnabled : !!p.gambaEnabled,
     sortOrder: p.sortOrder,
+    diegoStock: p.diegoStock,
+    jacStock: p.jacStock,
+    cultShipment: p.cultShipment,
   }
 }
 
@@ -394,22 +449,35 @@ export const seedDiegosPlushies = async ({ password }) => {
 
   for (const item of DEFAULT_PLUSHIES) {
     const data = catalogRow(item)
+    const cultShipment =
+      data.cultShipment == null ? 10 : Math.max(0, Number(data.cultShipment) || 0)
+    const diegoStock =
+      data.diegoStock == null
+        ? Math.ceil(cultShipment / 2)
+        : Math.max(0, Number(data.diegoStock) || 0)
+    const jacStock =
+      data.jacStock == null
+        ? Math.floor(cultShipment / 2)
+        : Math.max(0, Number(data.jacStock) || 0)
+
+    const { diegoStock: _d, jacStock: _j, cultShipment: _c, ...meta } = data
+
     await db.diegosPlushie.upsert({
       where: { slug: data.slug },
       create: {
-        ...data,
-        diegoStock: 5,
-        jacStock: 5,
-        cultShipment: 10,
+        ...meta,
+        diegoStock,
+        jacStock,
+        cultShipment,
       },
       update: {
-        name: data.name,
-        emoji: data.emoji,
-        image: data.image,
-        tier: data.tier,
-        price: data.price,
-        gambaEnabled: data.gambaEnabled,
-        sortOrder: data.sortOrder,
+        name: meta.name,
+        emoji: meta.emoji,
+        image: meta.image,
+        tier: meta.tier,
+        price: meta.price,
+        gambaEnabled: meta.gambaEnabled,
+        sortOrder: meta.sortOrder,
       },
     })
   }
